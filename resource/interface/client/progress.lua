@@ -7,6 +7,8 @@
 ]]
 
 local progress
+---@type { cancelled: boolean, canCancel?: boolean }?
+local sequence
 local DisableControlAction = DisableControlAction
 local DisablePlayerFiring = DisablePlayerFiring
 local playerState = LocalPlayer.state
@@ -24,6 +26,10 @@ local maxProps = GetConvarInt('ox:progressPropLimit', 2)
 ---@field label? string
 ---@field duration number
 ---@field position? 'middle' | 'bottom'
+---@field description? string
+---@field icon? string
+---@field iconColor? string
+---@field color? string
 ---@field useWhileDead? boolean
 ---@field allowRagdoll? boolean
 ---@field allowCuffed? boolean
@@ -33,6 +39,12 @@ local maxProps = GetConvarInt('ox:progressPropLimit', 2)
 ---@field anim? { dict?: string, clip: string, flag?: number, blendIn?: number, blendOut?: number, duration?: number, playbackRate?: number, lockX?: boolean, lockY?: boolean, lockZ?: boolean, scenario?: string, playEnter?: boolean }
 ---@field prop? ProgressPropProps | ProgressPropProps[]
 ---@field disable? { move?: boolean, sprint?: boolean, car?: boolean, combat?: boolean, mouse?: boolean }
+
+---@class ProgressStep : ProgressProps
+
+---@class ProgressSequence : ProgressProps
+---@field steps ProgressStep[]
+---@field onStep? fun(index: number)
 
 ---@param model string | number
 ---@return boolean
@@ -240,41 +252,121 @@ local function startProgress(data, nuiMessage)
     return true
 end
 
----@param data ProgressProps
+-- Optional look of the bar and circle, scripts that don't set it get the plain version
+local function progressLook(data, message)
+    message.description = data.description
+    message.icon = data.icon
+    message.iconColor = data.iconColor
+    message.color = data.color
+    message.canCancel = data.canCancel
+    message.cancelKey = data.canCancel and lib.getKeyLabel('cancelprogress') or nil
+
+    return message
+end
+
+-- Plays the steps one after another as a single action, each one keeps its own time, animation and props
+local function startSequence(data, action)
+    local steps = data.steps
+    local current = { cancelled = false, canCancel = data.canCancel }
+    local wasBusy = playerState.invBusy
+    local durations = {}
+
+    for i = 1, #steps do durations[i] = steps[i].duration end
+
+    sequence = current
+    playerState.invBusy = true
+
+    local ok, stoppedAt = pcall(function()
+        for i = 1, #steps do
+            local step = table.clone(data)
+            step.label, step.description = nil, nil
+
+            for key, value in pairs(steps[i]) do step[key] = value end
+
+            current.canCancel = step.canCancel
+
+            if current.cancelled or interruptProgress(step) then return i end
+            if data.onStep then data.onStep(i) end
+
+            local finished = startProgress(step, {
+                action = action,
+                data = progressLook(step, {
+                    label = step.label,
+                    duration = step.duration,
+                    position = data.position,
+                    title = data.label,
+                    step = i,
+                    steps = durations
+                })
+            })
+
+            if not finished then return i end
+        end
+    end)
+
+    sequence = nil
+    playerState.invBusy = wasBusy
+
+    if not ok or stoppedAt then SendNUIMessage({ action = 'progressCancel' }) end
+    if not ok then error(stoppedAt, 0) end
+    if stoppedAt then return false, stoppedAt end
+
+    return true
+end
+
+-- A plain list of bars works too
+local function readSteps(data)
+    if data[1] then data = { steps = data } end
+
+    return data, data.steps and #data.steps > 0
+end
+
+---@param data ProgressProps | ProgressSequence | ProgressStep[]
 ---@return boolean?
+---@return number? stoppedAt step that was cancelled, only with steps
 function lib.progressBar(data)
-    while progress ~= nil do Wait(0) end
+    while progress ~= nil or sequence do Wait(0) end
+
+    local data, hasSteps = readSteps(data)
+    if hasSteps then return startSequence(data, 'progress') end
 
     if not interruptProgress(data) then
         return startProgress(data, {
             action = 'progress',
-            data = {
+            data = progressLook(data, {
                 label = data.label,
                 duration = data.duration
-            }
+            })
         })
     end
 end
 
----@param data ProgressProps
+---@param data ProgressProps | ProgressSequence | ProgressStep[]
 ---@return boolean?
+---@return number? stoppedAt step that was cancelled, only with steps
 function lib.progressCircle(data)
-    while progress ~= nil do Wait(0) end
+    while progress ~= nil or sequence do Wait(0) end
+
+    local data, hasSteps = readSteps(data)
+    if hasSteps then return startSequence(data, 'circleProgress') end
 
     if not interruptProgress(data) then
         return startProgress(data, {
             action = 'circleProgress',
-            data = {
+            data = progressLook(data, {
                 duration = data.duration,
                 position = data.position,
                 label = data.label
-            }
+            })
         })
     end
 end
 
 function lib.cancelProgress()
+    if sequence then sequence.cancelled = true end
+
     if not progress then
+        if sequence then return end
         error('No progress bar is active')
     end
 
@@ -283,7 +375,7 @@ end
 
 ---@return boolean
 function lib.progressActive()
-    return progress and true
+    return (progress or sequence) and true
 end
 
 RegisterNUICallback('progressComplete', function(data, cb)
@@ -292,7 +384,11 @@ RegisterNUICallback('progressComplete', function(data, cb)
 end)
 
 RegisterCommand('cancelprogress', function()
-    if progress?.canCancel then progress = false end
+    if progress?.canCancel then
+        progress = false
+    elseif progress == nil and sequence?.canCancel then
+        sequence.cancelled = true
+    end
 end)
 
 if isFivem then

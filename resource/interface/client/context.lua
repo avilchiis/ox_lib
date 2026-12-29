@@ -34,6 +34,7 @@ local openContextMenu = nil
 ---@field title string
 ---@field position? 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
 ---@field menu? string
+---@field search? boolean | string
 ---@field onExit? fun()
 ---@field onBack? fun()
 ---@field canClose? boolean
@@ -69,6 +70,7 @@ function lib.showContext(id)
             position = data.position,
             canClose = data.canClose,
             menu = data.menu,
+            search = data.search,
             options = data.options
         }
     }, { sort_keys = true }))

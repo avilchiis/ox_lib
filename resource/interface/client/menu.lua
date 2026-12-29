@@ -31,6 +31,7 @@ local openMenu
 ---@class MenuProps
 ---@field id string
 ---@field title string
+---@field subtitle? string
 ---@field options MenuOptions[]
 ---@field position? MenuPosition
 ---@field disableInput? boolean
@@ -89,6 +90,7 @@ function lib.showMenu(id, startIndex)
             position = menu.position,
             canClose = menu.canClose,
             title = menu.title,
+            subtitle = menu.subtitle,
             items = menu.options,
             startItemIndex = startIndex and startIndex - 1 or 0
         }

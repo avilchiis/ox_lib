@@ -13,8 +13,9 @@ local skillcheck
 
 ---@param difficulty SkillCheckDifficulity | SkillCheckDifficulity[]
 ---@param inputs string[]?
+---@param options? { title?: string, description?: string }
 ---@return boolean?
-function lib.skillCheck(difficulty, inputs)
+function lib.skillCheck(difficulty, inputs, options)
     if skillcheck then return end
     skillcheck = promise:new()
 
@@ -23,7 +24,9 @@ function lib.skillCheck(difficulty, inputs)
         action = 'startSkillCheck',
         data = {
             difficulty = difficulty,
-            inputs = inputs
+            inputs = inputs,
+            title = options and options.title,
+            description = options and options.description
         }
     })
 

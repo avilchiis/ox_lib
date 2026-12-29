@@ -1,6 +1,6 @@
 {
   "name": "ox_lib",
-  "version": "3.42.2",
+  "version": "3.43.2",
   "description": "",
   "keywords": [
     "fivem",
@@ -17,8 +17,8 @@
     "format": "oxfmt",
     "build": "tsdown --",
     "dev": "tsdown --watch",
-    "webdev": "cd web && nub run dev --outDir ../dist/web --emptyOutDir",
-    "webbuild": "cd web && nub run build --outDir ../dist/web --emptyOutDir"
+    "webdev": "cd web && npm run dev",
+    "webbuild": "cd web && npm run build -- --outDir ../dist/web --emptyOutDir"
   },
   "dependencies": {
     "@overextended/oxmysql": "^2.14.3",

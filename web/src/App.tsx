@@ -1,46 +1,101 @@
-import Notifications from "./features/notifications/NotificationWrapper";
-import CircleProgressbar from "./features/progress/CircleProgressbar";
-import Progressbar from "./features/progress/Progressbar";
-import TextUI from "./features/textui/TextUI";
-import InputDialog from "./features/dialog/InputDialog";
-import ContextMenu from "./features/menu/context/ContextMenu";
-import { useNuiEvent } from "./hooks/useNuiEvent";
-import { setClipboard } from "./utils/setClipboard";
-import { fetchNui } from "./utils/fetchNui";
-import AlertDialog from "./features/dialog/AlertDialog";
-import ListMenu from "./features/menu/list";
-import Dev from "./features/dev";
-import { isEnvBrowser } from "./utils/misc";
-import SkillCheck from "./features/skillcheck";
-import RadialMenu from "./features/menu/radial";
-import { theme } from "./theme";
-import { MantineProvider } from "@mantine/core";
-import { useConfig } from "./providers/ConfigProvider";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { fetchNui, useNuiEvent } from "./lib/nui";
+import { applyPrimary } from "./lib/colors";
+import { Notifications } from "./components/Notifications";
+import { TextUI } from "./components/TextUI";
+import { ProgressBar, ProgressCircle } from "./components/Progress";
+import { ContextMenu } from "./components/ContextMenu";
+import { ListMenu } from "./components/ListMenu";
+import { RadialMenu } from "./components/RadialMenu";
+import { SkillCheck } from "./components/SkillCheck";
+import { Objectives } from "./components/Objectives";
+import { Countdown } from "./components/Countdown";
+import { Meters } from "./components/Meters";
+import { InfoPanels } from "./components/InfoPanels";
+import { WorkPanel } from "./components/WorkPanel";
+import { QuickRequest } from "./components/QuickRequest";
+import type { DialogData } from "./components/InputDialog";
+import type { AlertData } from "./components/AlertDialog";
 
-const App: React.FC = () => {
-  const { config } = useConfig();
+type Labels = { cancel: string; close: string; confirm: string; more: string; required?: string; search?: string; noResults?: string; moreSteps?: string; accept?: string; decline?: string; hold?: string };
 
-  useNuiEvent("setClipboard", (data: string) => {
-    setClipboard(data);
+const InputDialog = lazy(() => import("./components/InputDialog"));
+const AlertDialog = lazy(() => import("./components/AlertDialog"));
+
+export const App = () => {
+  const [labels, setLabels] = useState<Labels>({ cancel: "Cancel", close: "Close", confirm: "Confirm", more: "More..." });
+  const [dialog, setDialog] = useState<{ data: DialogData; run: number } | null>(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [alert, setAlert] = useState<{ data: AlertData; run: number } | null>(null);
+  const [alertOpen, setAlertOpen] = useState(false);
+  const run = useRef(0);
+  const timer = useRef(0);
+
+  useNuiEvent<{ ui?: Partial<Labels> }>("setLocale", (data) => setLabels((old) => ({ ...old, ...data?.ui })));
+  useNuiEvent<DialogData>("openDialog", (data) => {
+    clearTimeout(timer.current);
+    run.current += 1;
+    setDialog({ data, run: run.current });
+    setDialogOpen(true);
   });
 
-  fetchNui("init");
+  useNuiEvent<AlertData>("sendAlert", (data) => {
+    run.current += 1;
+    setAlert({ data, run: run.current });
+    setAlertOpen(true);
+  });
+  useNuiEvent("closeAlertDialog", () => setAlertOpen(false));
+
+  const finish = (after?: () => void) => {
+    setDialogOpen(false);
+    clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => {
+      setDialog(null);
+      after?.();
+    }, 200);
+  };
+  useNuiEvent("closeInputDialog", () => finish());
+
+  useEffect(() => {
+    fetchNui<{ primaryColor: string; primaryShade: number }>("getConfig").then((config) => applyPrimary(config?.primaryColor ?? "blue", config?.primaryShade ?? 8));
+    fetchNui("init");
+  }, []);
 
   return (
-    <MantineProvider withNormalizeCSS withGlobalStyles theme={{ ...theme, ...config }}>
-      <Progressbar />
-      <CircleProgressbar />
+    <>
+      <ProgressBar labels={labels} />
+      <ProgressCircle labels={labels} />
       <Notifications />
-      <TextUI />
-      <InputDialog />
-      <AlertDialog />
-      <ContextMenu />
-      <ListMenu />
-      <RadialMenu />
+      <TextUI labels={labels} />
+      <ContextMenu labels={labels} />
+      <ListMenu labels={labels} />
+      <RadialMenu labels={labels} />
       <SkillCheck />
-      {isEnvBrowser() && <Dev />}
-    </MantineProvider>
+      <QuickRequest labels={labels} />
+      <Objectives labels={labels} />
+      <Countdown />
+      <Meters />
+      <InfoPanels />
+      <WorkPanel />
+      {alert && (
+        <Suspense fallback={null}>
+          <AlertDialog
+            key={alert.run}
+            data={alert.data}
+            open={alertOpen}
+            labels={labels}
+            onAnswer={(answer) => {
+              setAlertOpen(false);
+              fetchNui("closeAlert", answer);
+            }}
+          />
+        </Suspense>
+      )}
+      {dialog && (
+        <Suspense fallback={null}>
+          <InputDialog key={dialog.run} data={dialog.data} open={dialogOpen} labels={labels} onCancel={() => finish(() => fetchNui("inputData"))} onSubmit={(values) => finish(() => fetchNui("inputData", values))} />
+        </Suspense>
+      )}
+    </>
   );
 };
-
-export default App;

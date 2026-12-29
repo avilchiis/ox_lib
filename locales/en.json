@@ -6,6 +6,13 @@
     "close": "Close",
     "confirm": "Confirm",
     "more": "More...",
+    "required": "Required",
+    "search": "Search",
+    "noResults": "Nothing found",
+    "moreSteps": "more",
+    "accept": "Accept",
+    "decline": "Decline",
+    "hold": "Hold",
     "settings": {
       "locale": "Change locale",
       "locale_description": "Current language: ${language} (%s)",

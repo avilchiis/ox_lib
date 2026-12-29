@@ -1,0 +1,23 @@
+body[data-scene="day"] {
+  background: linear-gradient(#5fa4dd 0%, #a9d1ee 34%, #eef3f1 47%, #d9cba4 48%, #cdbb8d 56%, #8d8f90 57%, #a3a5a5 78%, #b9baba 100%) !important;
+}
+body[data-scene="night"] {
+  background: radial-gradient(520px 220px at 22% 60%, #7a5a2c88, transparent), radial-gradient(420px 200px at 78% 56%, #2b4a7a88, transparent), linear-gradient(#070b16 0%, #101827 46%, #0a0c10 57%, #15171b 100%) !important;
+}
+.dev-bar {
+  position: fixed;
+  left: 12px;
+  bottom: 12px;
+  display: flex;
+  gap: 4px;
+}
+.dev-bar[hidden] {
+  display: none;
+}
+.dev-bar button {
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: #111c;
+  color: #ddd;
+  font-size: 11px;
+}
